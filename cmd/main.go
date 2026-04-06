@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"sync"
@@ -10,6 +11,8 @@ import (
 	logd "github.com/Veerl1br"
 	internal "github.com/Veerl1br/internal"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
+	"golang.org/x/sync/singleflight"
 )
 
 func main() {
@@ -25,6 +28,23 @@ func main() {
 	ticker := time.NewTicker(5 * time.Second)
 
 	logRepo := internal.NewLogRepository(pool)
+
+	cfg := internal.Config{
+		Addr:        "localhost:6380",
+		Password:    "root",
+		User:        "verl1br",
+		DB:          0,
+		MaxRetries:  5,
+		DialTimeout: 10 * time.Second,
+		Timeout:     5 * time.Second,
+	}
+
+	red, err := internal.NewClient(ctx, cfg)
+	if err != nil {
+		panic(err)
+	}
+
+	var requestGroup singleflight.Group
 
 	go func() {
 		for {
@@ -96,10 +116,20 @@ func main() {
 	}()
 
 	// тут будет просто получение из базы данных определенные логи
-	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		services := logRepo.Get(r.Context())
+	http.HandleFunc("/get", func(w http.ResponseWriter, r *http.Request) {
+		var services []string
 
-		fmt.Println(services)
+		val, err := red.Get(context.Background(), "logs").Bytes()
+		if err == redis.Nil {
+			v, _, _ := requestGroup.Do("bitbucket", func() (interface{}, error) {
+				return logRepo.Get(r.Context(), red), nil
+			})
+			services = v.([]string)
+		} else if err != nil {
+			fmt.Printf("failed to get value, error: %v\n", err)
+		}
+
+		err = json.Unmarshal(val, &services)
 
 		for _, v := range services {
 			fmt.Fprintf(w, v)

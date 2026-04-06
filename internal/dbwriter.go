@@ -25,7 +25,9 @@ func NewDBWriter(ch <-chan logd.LogEntry, pool *pgxpool.Pool) *DBWriter {
 func (w *DBWriter) Run(ctx context.Context) error {
 	ticker := time.NewTicker(50 * time.Millisecond)
 	defer ticker.Stop()
-	batch := make([]logd.LogEntry, 0, 200)
+	maxBatchSize := 200
+	batch := make([]logd.LogEntry, 0, maxBatchSize)
+
 	flush := func() {
 		if len(batch) == 0 {
 			return
@@ -42,7 +44,9 @@ func (w *DBWriter) Run(ctx context.Context) error {
 				return nil
 			}
 			batch = append(batch, entry)
-			flush()
+			if len(batch) >= maxBatchSize {
+				flush()
+			}
 		case <-ticker.C:
 			flush()
 		case <-ctx.Done():

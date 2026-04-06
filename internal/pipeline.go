@@ -16,20 +16,31 @@ func parse(raw logd.RawLog) logd.LogEntry {
 	layout := "Mon, 02 Jan 2006 15:04:05 MST"
 	date := raw.Data["Date"][0]
 
-	t, err := time.Parse(layout, date)
-	if err != nil {
-		fmt.Println("Ошибка парсинга:", err)
-		return entry
+	if date == "" {
+		entry.Timestamp = time.Now() // ???
+	} else {
+		t, err := time.Parse(layout, date)
+		if err != nil {
+			fmt.Println("Ошибка парсинга:", err)
+			entry.Timestamp = time.Now()
+		}
+
+		entry.Timestamp = t
+	}
+
+	if raw.Data["Server"] != nil && raw.Data["Server"][0] != "" {
+		entry.Server = raw.Data["Server"][0]
+	} else {
+		entry.Server = "unknown"
 	}
 
 	entry.ID = uuid.New()
 	entry.ReceivedAt = raw.ReceivedAt
 	entry.Source = raw.Source
 	entry.Level = logd.LevelInfo
-	entry.Timestamp = t
-	entry.Server = raw.Data["Server"][0]
 	entry.Data = raw.Data
 	entry.Fields = fields
+
 	return entry
 }
 
@@ -53,7 +64,7 @@ func ParseStage(ctx context.Context, in <-chan logd.RawLog) <-chan logd.LogEntry
 		wg.Wait()
 		close(out)
 	}()
-
+	fmt.Println(out)
 	return out
 }
 

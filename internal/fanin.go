@@ -15,14 +15,12 @@ func FanIn(ctx context.Context, chans ...<-chan logd.RawLog) chan logd.RawLog {
 		go func(v <-chan logd.RawLog) {
 			defer wg.Done()
 
-			select {
-			case value, ok := <-v:
-				if !ok {
+			for value := range v { // ошибка была в том, что читалось только одно значение из канала, теперь дожидается дозапиьс в канал
+				select {
+				case result <- value:
+				case <-ctx.Done():
 					return
 				}
-				result <- value
-			case <-ctx.Done():
-				return
 			}
 		}(v)
 	}

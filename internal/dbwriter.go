@@ -10,19 +10,19 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type DBWiriter struct {
+type DBWriter struct {
 	in   <-chan logd.LogEntry
 	pool *pgxpool.Pool
 }
 
-func NewDBWiriter(ch <-chan logd.LogEntry, pool *pgxpool.Pool) *DBWiriter {
-	return &DBWiriter{
+func NewDBWriter(ch <-chan logd.LogEntry, pool *pgxpool.Pool) *DBWriter {
+	return &DBWriter{
 		in:   ch,
 		pool: pool,
 	}
 }
 
-func (w *DBWiriter) Run(ctx context.Context) error {
+func (w *DBWriter) Run(ctx context.Context) error {
 	ticker := time.NewTicker(50 * time.Millisecond)
 	defer ticker.Stop()
 	batch := make([]logd.LogEntry, 0, 200)
@@ -52,7 +52,7 @@ func (w *DBWiriter) Run(ctx context.Context) error {
 	}
 }
 
-func (w *DBWiriter) insertBatch(ctx context.Context, batch []logd.LogEntry) {
+func (w *DBWriter) insertBatch(ctx context.Context, batch []logd.LogEntry) {
 	c, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 
